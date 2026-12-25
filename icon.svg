@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff0f6"/>
+      <stop offset="50%" stop-color="#ffd6e7"/>
+      <stop offset="100%" stop-color="#f9a8d4"/>
+    </linearGradient>
+    <linearGradient id="wingTop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff8fb8"/>
+      <stop offset="100%" stop-color="#e84a8a"/>
+    </linearGradient>
+    <linearGradient id="wingBot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffb3cf"/>
+      <stop offset="100%" stop-color="#f472b6"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bgGrad)"/>
+  <circle cx="118" cy="126" r="10" fill="#ffffff" opacity="0.85"/>
+  <circle cx="394" cy="112" r="7" fill="#ffffff" opacity="0.8"/>
+  <circle cx="404" cy="390" r="11" fill="#ffffff" opacity="0.75"/>
+  <circle cx="114" cy="382" r="8" fill="#ffffff" opacity="0.7"/>
+  <!-- Left wings -->
+  <path d="M250 250 C190 130, 74 128, 96 226 C110 286, 190 282, 248 264 Z" fill="url(#wingTop)" stroke="#ffffff" stroke-width="6"/>
+  <path d="M248 270 C180 284, 114 338, 152 388 C184 426, 238 358, 250 284 Z" fill="url(#wingBot)" stroke="#ffffff" stroke-width="6"/>
+  <!-- Right wings -->
+  <path d="M262 250 C322 130, 438 128, 416 226 C402 286, 322 282, 264 264 Z" fill="url(#wingTop)" stroke="#ffffff" stroke-width="6"/>
+  <path d="M264 270 C332 284, 398 338, 360 388 C328 426, 274 358, 262 284 Z" fill="url(#wingBot)" stroke="#ffffff" stroke-width="6"/>
+  <!-- Wing sparkles -->
+  <circle cx="154" cy="204" r="14" fill="#fff5f8" opacity="0.65"/>
+  <circle cx="358" cy="204" r="14" fill="#fff5f8" opacity="0.65"/>
+  <circle cx="182" cy="342" r="9" fill="#fff5f8" opacity="0.55"/>
+  <circle cx="330" cy="342" r="9" fill="#fff5f8" opacity="0.55"/>
+  <!-- Body & antennae -->
+  <rect x="247" y="206" width="18" height="128" rx="9" fill="#6d2849"/>
+  <path d="M252 208 C236 172, 218 158, 206 164" fill="none" stroke="#6d2849" stroke-width="6" stroke-linecap="round"/>
+  <path d="M260 208 C276 172, 294 158, 306 164" fill="none" stroke="#6d2849" stroke-width="6" stroke-linecap="round"/>
+</svg>

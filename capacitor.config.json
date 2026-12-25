@@ -1,0 +1,14 @@
+{
+  "appId": "com.butterflystudio.app",
+  "appName": "Butterfly Studio",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "backgroundColor": "#fff5f8",
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "always",
+    "backgroundColor": "#fff5f8"
+  }
+}
