@@ -814,6 +814,19 @@
     @media(max-width:600px){.topbar{gap:4px;padding:calc(5px + var(--safe-top)) 8px 5px;}.brand-pill{order:-1;flex:1 0 100%;justify-content:center;box-sizing:border-box;}.topbar-group{gap:3px;}.topbar .btn{padding:4px 6px;min-height:32px;}.topbar .btn-icon{width:28px;padding:0;}.tab-btn{font-size:10px;}.tab-ico{height:17px;width:17px;}.tab-ico svg{height:17px;width:17px;}.sub-bar{padding:6px 8px;}.bottom-nav{padding-left:var(--safe-left);padding-right:var(--safe-right);}}
     @media(max-width:360px){.topbar-group:last-child{flex:1 0 100%;justify-content:space-between;}.topbar-group:first-child{flex:1 0 100%;justify-content:center;}.tab-btn{font-size:9px;}}
     @media(max-height:550px) and (orientation:landscape){.tabs-bar{grid-template-columns:repeat(14,minmax(0,1fr));}.tab-btn{font-size:9px;}.brand-pill{order:0;flex:0 0 auto;}.sub-bar{max-height:20dvh;}}
+    .quick-actions{display:flex;gap:5px;padding:5px 8px;background:var(--panel);border-bottom:1px solid var(--line);flex-shrink:0;}
+    .quick-actions button{flex:1;min-width:0;min-height:36px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);color:var(--text);font:700 12px Nunito,sans-serif;cursor:pointer;}
+    .quick-actions button:first-child{background:var(--accent);color:var(--bg);}
+    .range-value{font-size:11px;font-weight:800;min-width:35px;text-align:right;color:var(--text);font-variant-numeric:tabular-nums;}
+    .range-wrap input[type=range]{flex:1;max-width:130px;}
+    .range-wrap{flex-basis:190px;}
+    .layer-row{flex-wrap:wrap;min-width:0;}
+    .layer-row .input-text{min-width:70px;}
+    .photo-layer-label{flex:1;min-width:70px;font-size:12px;font-weight:800;}
+    .modal{max-width:calc(100vw - 24px);box-sizing:border-box;overflow:auto;}
+    .modal h3{overflow-wrap:anywhere;}
+    @media(max-width:480px){.quick-actions button{font-size:11px;}.quick-actions{padding:4px 6px;}.tab-btn{min-height:42px;}.sub-bar .chip{min-height:40px;}}
+    @media(max-height:600px){.quick-actions{display:none;}}
   </style>
 </head>
 <body>
@@ -851,6 +864,7 @@
     </main>
 
     <nav class="bottom-nav">
+      <div class="quick-actions"><button type="button" id="quickAdd">＋ Фото</button><button type="button" id="quickEdit">Настроить фото</button><button type="button" id="quickPreview">Превью</button></div>
       <div class="tools-heading"><span id="toolsTitle">Инструменты</span><button id="toolsToggle" type="button" aria-expanded="true" aria-controls="subBar">Свернуть ▴</button></div>
       <div class="sub-bar" id="subBar"></div>
       <div class="tabs-bar" id="tabsBar"></div>
@@ -1293,6 +1307,7 @@
 
     // в историю кладём состояние ДО изменения ползунка
     function bindSlider(input, apply) {
+      if(input.parentElement?.classList.contains('range-wrap')){const out=document.createElement('output');out.className='range-value';const update=()=>{out.textContent=Number(input.max)<=1?Math.round(Number(input.value)*100)+'%':String(Math.round(Number(input.value)*100)/100);};update();input.parentElement.appendChild(out);input.addEventListener('input',update);}
       let before = null;
       input.addEventListener('input', (e) => {
         if (before === null) before = snapshotState();
@@ -2923,6 +2938,9 @@
       }
     }
 
+    document.getElementById('quickAdd').addEventListener('click',()=>{targetSlotIndex=findNextEmptySlot(selectedSlotIndex);fileInput.click();});
+    document.getElementById('quickEdit').addEventListener('click',()=>{activeTab='adj';setToolsCollapsed(false);renderTabs();renderSubBar();render();});
+    document.getElementById('quickPreview').addEventListener('click',()=>{const v=!subBar.parentElement.classList.contains('tools-collapsed');setToolsCollapsed(v);document.getElementById('quickPreview').textContent=v?'Инструменты':'Превью';render();});
     function renderTabs() {
       tabsBar.innerHTML = '';
       const visibleTabs = appMode === 'dark'
@@ -3711,7 +3729,7 @@
       list.innerHTML = '';
       const hasTexts = state.texts.length > 0;
       const hasStickers = (state.stickers || []).length > 0;
-      if (!hasTexts && !hasStickers) {
+      if (!hasTexts && !hasStickers && !state.slots.some(s=>s.imgKey)) {
         list.innerHTML = '<p>Слоёв пока нет. Открой вкладку «Стикеры» или «Надпись».</p>';
         return;
       }
@@ -3724,6 +3742,12 @@
         b.addEventListener('click', () => { pushHistory(); fn(); render(); renderLayersList(); });
         return b;
       };
+      state.slots.map((slot,i)=>({slot,i})).filter(x=>x.slot.imgKey).sort((a,b)=>(b.slot.layer||0)-(a.slot.layer||0)||b.i-a.i).forEach(({slot,i})=>{
+        const row=document.createElement('div');row.className='layer-row';const label=document.createElement('span');label.className='photo-layer-label';label.textContent=(selectedSlotIndex===i?'● ':'')+'Фото '+(i+1);row.appendChild(label);
+        const edit=document.createElement('button');edit.className='btn';edit.textContent='Править';edit.addEventListener('click',()=>{selectedSlotIndex=i;document.getElementById('layersModal').classList.remove('open');activeTab='adj';setToolsCollapsed(false);renderTabs();renderSubBar();render();});row.appendChild(edit);
+        if(state.layout==='free'){row.append(mkMiniBtn('↑','На передний план',()=>{slot.layer=Math.max(0,...state.slots.map(s=>s.layer||0))+1;}),mkMiniBtn('↓','На задний план',()=>{slot.layer=Math.min(0,...state.slots.map(s=>s.layer||0))-1;}));}
+        row.appendChild(mkMiniBtn('✕','Удалить фото',()=>{Object.assign(slot,PHOTO_DEFAULT,{imgKey:null});}));list.appendChild(row);
+      });
       state.texts.forEach((t, i) => {
         const row = document.createElement('div');
         row.className = 'layer-row';
