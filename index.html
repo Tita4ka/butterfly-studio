@@ -844,6 +844,9 @@
     .simple-layout-row .layout-thumb {width:32px;height:32px;}
     .simple-layout-row .chip:not(.layout-chip) {min-height:34px;}
 
+    .export-size-row {display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;}
+    .export-size-row .chip {min-height:38px;white-space:normal;line-height:1.2;}
+    .export-size-label {flex-basis:100%;font-size:12px;color:var(--muted);font-weight:600;}
     .export-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
     .export-actions .btn-primary {flex:1;min-height:44px;}
     .export-actions .btn {min-height:44px;}
@@ -969,21 +972,31 @@
         <h3>Экспорт</h3>
         <button class="btn" data-close="exportModal">Закрыть</button>
       </div>
-      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center;">
-        <button class="chip active" data-res="1600">1600px</button>
-        <button class="chip" data-res="3200">3200px</button>
-        <button class="chip active" data-fmt="jpeg">JPG</button>
-        <button class="chip" data-fmt="png">PNG</button>
-        <button class="chip" data-fmt="webp">WebP</button>
-        </div>
+      <div class="export-size-row" aria-label="Исходный формат проекта">
+        <span class="export-size-label">Исходные пропорции проекта</span>
+        <button class="chip active" data-res="1600" aria-pressed="true">1600px</button>
+        <button class="chip" data-res="3200" aria-pressed="false">3200px</button>
+      </div>
+      <div class="export-size-row" aria-label="Размер для публикации">
+        <span class="export-size-label">Соцсети · весь коллаж поместится на фоне</span>
+        <button class="chip" data-frame="square" aria-pressed="false">1:1 · 1080×1080</button>
+        <button class="chip" data-frame="post" aria-pressed="false">4:5 · 1080×1350</button>
+        <button class="chip" data-frame="story" aria-pressed="false">9:16 · 1080×1920</button>
+      </div>
+      <div class="export-size-row" aria-label="Тип файла">
+        <button class="chip active" data-fmt="jpeg" aria-pressed="true">JPG</button>
+        <button class="chip" data-fmt="png" aria-pressed="false">PNG</button>
+        <button class="chip" data-fmt="webp" aria-pressed="false">WebP</button>
+      </div>
       <div class="export-actions">
         <button class="btn btn-primary" id="downloadExportBtn" disabled>↓ Скачать фото</button>
         <button class="btn" id="shareBtn" disabled>Поделиться</button>
         <button class="btn" id="copyExportBtn" disabled>Копировать</button>
-        <button class="btn" id="videoExportBtn">🎬 Видео 5с</button>
+        <button class="btn" id="videoExportBtn" title="Видео сохраняется в исходных пропорциях проекта">🎬 Видео 5с · исходный формат</button>
       </div>
       <p id="exportStatus" role="status" aria-live="polite"></p>
       <img id="exportPreview" class="export-img" alt="Предпросмотр экспорта" />
+      <p>Размеры для соцсетей меняют только итоговый файл, а не холст. Кадр целиком сохраняется на фоне проекта. Видео — в исходных пропорциях.</p>
       <p>На iPhone: зажми изображение выше и выбери «Сохранить в Фото».</p>
     </div>
   </div>
@@ -1277,6 +1290,8 @@
     let advancedMode = localStorage.getItem('bs_advanced_tools') === '1';
     let exportRes = 1600;
     let exportFmt = 'jpeg';
+    let exportFrame = 'native';
+    let currentExportInfo = null;
     let brushType = 'marker';
     let brushColor = '#ec4899';
     let brushSize = 10;
@@ -3943,6 +3958,46 @@
       document.getElementById('layersModal').classList.add('open');
     });
 
+    const EXPORT_FRAMES = Object.freeze({ square: [1080,1080], post: [1080,1350], story: [1080,1920] });
+    const EXPORT_MIME = Object.freeze({ jpeg:'image/jpeg', png:'image/png', webp:'image/webp' });
+
+    function fitComposition(srcW,srcH,targetW,targetH) {
+      if (![srcW,srcH,targetW,targetH].every(v=>Number.isFinite(v)&&v>0)) throw new Error('Invalid canvas dimensions');
+      const scale=Math.min(targetW/srcW,targetH/srcH);
+      const width=srcW*scale,height=srcH*scale;
+      return { x:(targetW-width)/2, y:(targetH-height)/2, width, height };
+    }
+
+    function drawExportCanvas(res, frame) {
+      const off=document.createElement('canvas');
+      const output=EXPORT_FRAMES[frame];
+      if (!output || frame==='native') {
+        drawScene(off,res);
+        return off;
+      }
+      const [targetW,targetH]=output;
+      const [baseW,baseH]=getBaseDimensions(1200);
+      const fit=fitComposition(baseW,baseH,targetW,targetH);
+      const composition=document.createElement('canvas');
+      drawScene(composition, Math.max(1,Math.ceil(Math.max(fit.width,fit.height))));
+      const rect=fitComposition(composition.width,composition.height,targetW,targetH);
+      off.width=targetW;
+      off.height=targetH;
+      const c=off.getContext('2d');
+      if (BG_GRADIENTS[state.bg]) {
+        const [g1,g2]=BG_GRADIENTS[state.bg];
+        const gradient=c.createLinearGradient(0,0,targetW,targetH);
+        gradient.addColorStop(0,g1);
+        gradient.addColorStop(1,g2);
+        c.fillStyle=gradient;
+      } else c.fillStyle=state.bg || '#fff5f8';
+      c.fillRect(0,0,targetW,targetH);
+      c.imageSmoothingEnabled=true;
+      c.imageSmoothingQuality='high';
+      c.drawImage(composition,rect.x,rect.y,rect.width,rect.height);
+      return off;
+    }
+
     let exportGeneration=0;
     function setExportReady(ready,message){
       for(const id of ['downloadExportBtn','shareBtn','copyExportBtn'])document.getElementById(id).disabled=!ready;
@@ -3951,51 +4006,66 @@
     function clearExport(){
       exportGeneration++;
       if(currentExportUrl)URL.revokeObjectURL(currentExportUrl);
-      currentExportUrl=null;currentExportBlob=null;
+      currentExportUrl=null;currentExportBlob=null;currentExportInfo=null;
       document.getElementById('exportPreview').removeAttribute('src');
     }
-    async function buildExport(res, fmt = exportFmt) {
+    function exportChipState(selector, active) {
+      document.querySelectorAll(selector).forEach(c=>{
+        const selected=!!active(c);
+        c.classList.toggle('active',selected);
+        c.setAttribute('aria-pressed',String(selected));
+      });
+    }
+    async function buildExport(res, fmt = exportFmt, frame = exportFrame) {
       clearExport();
       const generation=exportGeneration;
-      exportRes = res;
-      exportFmt = fmt;
-      document.querySelectorAll('#exportModal .chip[data-res]').forEach(c=>c.classList.toggle('active',Number(c.dataset.res)===res));
-      document.querySelectorAll('#exportModal .chip[data-fmt]').forEach(c=>c.classList.toggle('active',c.dataset.fmt===fmt));
+      exportRes = res===3200 ? 3200 : 1600;
+      exportFmt = Object.prototype.hasOwnProperty.call(EXPORT_MIME,fmt) ? fmt : 'jpeg';
+      exportFrame = Object.prototype.hasOwnProperty.call(EXPORT_FRAMES,frame) ? frame : 'native';
+      exportChipState('#exportModal .chip[data-res]',c=>exportFrame==='native'&&Number(c.dataset.res)===exportRes);
+      exportChipState('#exportModal .chip[data-frame]',c=>c.dataset.frame===exportFrame);
+      exportChipState('#exportModal .chip[data-fmt]',c=>c.dataset.fmt===exportFmt);
       setExportReady(false,'Готовим изображение…');
       try{
-        const off=document.createElement('canvas');
-        drawScene(off,res);
-        const mime=fmt==='png'?'image/png':fmt==='webp'?'image/webp':'image/jpeg';
+        const off=drawExportCanvas(exportRes,exportFrame);
+        const mime=EXPORT_MIME[exportFmt];
         const blob=await new Promise(resolve=>off.toBlob(resolve,mime,0.94));
         if(generation!==exportGeneration)return;
-        if(!blob)throw new Error('Could not export');
+        if(!blob||!blob.size||!Object.values(EXPORT_MIME).includes(blob.type))throw new Error('Could not export');
         currentExportBlob=blob;
+        currentExportInfo={width:off.width,height:off.height,res:exportRes,frame:exportFrame};
         currentExportUrl=URL.createObjectURL(blob);
         document.getElementById('exportPreview').src=currentExportUrl;
-        setExportReady(true,off.width+' × '+off.height+' px · '+Math.round(blob.size/1024)+' КБ');
+        const actual=blob.type.split('/')[1].toUpperCase().replace('JPEG','JPG');
+        const fallback=blob.type!==mime?' · формат заменён браузером':'';
+        setExportReady(true,off.width+' × '+off.height+' px · '+actual+' · '+Math.round(blob.size/1024)+' КБ'+fallback);
       }catch(_){
         if(generation===exportGeneration)setExportReady(false,'Не удалось создать изображение. Попробуй другое качество или формат.');
       }
     }
     function exportFilename(){
       const ext=currentExportBlob?.type==='image/png'?'png':currentExportBlob?.type==='image/webp'?'webp':'jpg';
-      return 'studio-'+exportRes+'.'+ext;
+      const info=currentExportInfo;
+      const size=info&&info.frame!=='native'?info.width+'x'+info.height:info?.res||exportRes;
+      return 'studio-'+size+'.'+ext;
     }
     function downloadExport(){
-      if(!currentExportBlob||!currentExportUrl)return;
+      if(!currentExportBlob||!currentExportUrl||!currentExportInfo)return;
       const a=document.createElement('a');a.href=currentExportUrl;a.download=exportFilename();a.click();
     }
     document.getElementById('downloadExportBtn').addEventListener('click',downloadExport);
     document.getElementById('doneBtn').addEventListener('click', () => {
       document.getElementById('exportModal').classList.add('open');
-      buildExport(exportRes,exportFmt);
+      buildExport(exportRes,exportFmt,exportFrame);
     });
-
-    document.querySelectorAll('#exportModal .chip[data-res]').forEach((chip) => {
-      chip.addEventListener('click', () => buildExport(Number(chip.dataset.res), exportFmt));
+    document.querySelectorAll('#exportModal .chip[data-res]').forEach(chip=>{
+      chip.addEventListener('click',()=>buildExport(Number(chip.dataset.res),exportFmt,'native'));
     });
-    document.querySelectorAll('#exportModal .chip[data-fmt]').forEach((chip) => {
-      chip.addEventListener('click', () => buildExport(exportRes, chip.dataset.fmt));
+    document.querySelectorAll('#exportModal .chip[data-frame]').forEach(chip=>{
+      chip.addEventListener('click',()=>buildExport(exportRes,exportFmt,chip.dataset.frame));
+    });
+    document.querySelectorAll('#exportModal .chip[data-fmt]').forEach(chip=>{
+      chip.addEventListener('click',()=>buildExport(exportRes,chip.dataset.fmt,exportFrame));
     });
 
     document.getElementById('videoExportBtn').addEventListener('click', () => {
@@ -4040,7 +4110,7 @@
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
         btn.disabled = false;
-        btn.textContent = '🎬 Видео 5с';
+        btn.textContent = '🎬 Видео 5с · исходный формат';
         showToast('Живое видео сохранено!');
       };
       rec.start();
@@ -4083,31 +4153,49 @@
       requestAnimationFrame(tick);
     });
 
+    async function pngFromExportBlob(blob) {
+      if (blob.type==='image/png') return blob;
+      // Clipboard APIs often require PNG. Convert the already-exported image,
+      // never redraw the editable project or use a different size.
+      const img=await decode(blob);
+      const off=document.createElement('canvas');
+      off.width=img.naturalWidth||img.width;
+      off.height=img.naturalHeight||img.height;
+      off.getContext('2d').drawImage(img,0,0);
+      const png=await new Promise(resolve=>off.toBlob(resolve,'image/png'));
+      if(!png||!png.size)throw new Error('Could not prepare clipboard image');
+      return png;
+    }
+
     document.getElementById('copyExportBtn').addEventListener('click', async () => {
-      if (!currentExportBlob) return;
+      const blob=currentExportBlob;
+      const generation=exportGeneration;
+      if(!blob||!currentExportInfo)return;
       try {
-        const off = document.createElement('canvas');
-        drawScene(off, exportRes);
-        const pngBlob = await new Promise((r) => off.toBlob(r, 'image/png'));
-        if (pngBlob && navigator.clipboard && window.ClipboardItem) {
-          await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+        if(navigator.clipboard&&window.ClipboardItem){
+          const canUseOriginal=blob.type==='image/png'||(typeof ClipboardItem.supports==='function'&&ClipboardItem.supports(blob.type));
+          const data=canUseOriginal?blob:await pngFromExportBlob(blob);
+          if(generation!==exportGeneration||blob!==currentExportBlob)return;
+          await navigator.clipboard.write([new ClipboardItem({[data.type]:data})]);
           showToast('Скопировано! Можно вставить в чат');
           return;
         }
-      } catch (_) {}
-      showToast('Используй «Поделиться» или зажми фото');
+      }catch(_){}
+      if(generation===exportGeneration)showToast('Используй «Поделиться» или зажми фото');
     });
 
     document.getElementById('shareBtn').addEventListener('click', async () => {
-      if (!currentExportBlob) return;
-      const file=new File([currentExportBlob],exportFilename(),{type:currentExportBlob.type});
+      const blob=currentExportBlob;
+      const generation=exportGeneration;
+      if(!blob||!currentExportInfo)return;
+      const file=new File([blob],exportFilename(),{type:blob.type});
       if(navigator.canShare&&navigator.canShare({files:[file]})){
         try{
           await navigator.share({files:[file],title:appMode==='dark'?'Dark Studio':'Butterfly Studio'});
           return;
         }catch(error){if(error?.name==='AbortError')return;}
       }
-      downloadExport();
+      if(generation===exportGeneration&&blob===currentExportBlob)downloadExport();
     });
 
     // Magic Eraser & Blur (client-side inward inpainting / soft blur)
