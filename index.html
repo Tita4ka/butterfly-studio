@@ -846,7 +846,7 @@
           <button class="btn" data-close="helpModal">Закрыть</button>
         </div>
       </div>
-      <p><strong>1. Фото и сетки:</strong> нажми на любую пустую ячейку → выбери 1 или сразу несколько фото (сетка подстроится сама). Двигай кадр пальцем, двойной тап или кнопка <strong>1x–2x</strong> приближают, <strong>⟳</strong> — поворот на 90°, <strong>✕</strong> — очистить ячейку, <strong>⇄</strong> — перетянуть фото на другую ячейку. В <strong>Сетке</strong> есть режим <strong>1 фото</strong> и <strong>Свободный мудборд</strong> (перетаскивай карточки за <strong>✥</strong>).</p>
+      <p><strong>1. Фото и сетки:</strong> нажми на любую пустую ячейку → выбери 1 или сразу несколько фото (сетка подстроится сама). Двигай кадр пальцем, двойной тап или кнопка <strong>1x–2x</strong> приближают, <strong>⟳</strong> — поворот на 90°, <strong>✕</strong> — очистить ячейку, <strong>⇄</strong> — перетянуть фото на другую ячейку. В <strong>Сетке</strong> есть режим <strong>1 фото</strong> и <strong>Свободный мудборд</strong> (двигай карточки одним пальцем, двумя меняй размер и поворот).</p>
       <p><strong>2. Два режима на двоих:</strong> кнопка <strong>🌙 / ☀️</strong> вверху переключает <strong>Розовый режим</strong> (бабочки, 3D-стикеры, открытка <strong>♡</strong>) и строгий <strong>Чёрный Dark</strong> (без бабочек, мужские значки). Нажатие на бейдж по центру меняет темы фона внутри режима.</p>
       <p><strong>3. Фильтры (12 стилей) и Ластик (⌫):</strong> выбери ячейку с фото и применяй <strong>✨ Авто</strong>, <strong>⇆ Отзеркалить</strong>, 12 пресетов (<em>Нежность, Закат, Плёнка, Ч/Б, Кино, Золотой час, Холод, Драма</em> и др.) или ползунки. Во вкладке <strong>Ластик</strong> можно удалить лишний предмет (<em>Ластик</em>), размыть деталь (<em>Блюр</em>) или вырезать фон (<em>Вырезать фон → ✂️ Авто-вырез</em>).</p>
       <p><strong>4. Фон, Рамки и Маски:</strong> во вкладке <strong>Фон</strong> есть <strong>Blur-фото</strong>, авто-цвета <strong>Из фото</strong>, градиенты и выбор <strong>Свой цвет</strong>. В <strong>Рамках</strong> — формы ячеек (<em>Круг, Арка, Звезда, Сердце</em>) и рамки (<em>Полароид, Кружево, Скотч, Винтаж, Кинолента, Неон</em>).</p>
@@ -1948,8 +1948,9 @@
       const rects = computeRects(innerW, innerH, state.layout, gap).map(([rx, ry, rw, rh], idx) => {
         if (state.layout === 'free') {
           const sl = state.slots[idx];
-          if (sl && sl.fx != null && sl.fy != null) {
-            return [sl.fx * innerW + framePad, sl.fy * innerH + framePad, rw, rh];
+          if (sl) {
+            const fs = sl.fs || 1;
+            return [(sl.fx ?? rx / innerW) * innerW + framePad, (sl.fy ?? ry / innerH) * innerH + framePad, rw * fs, rh * fs];
           }
         }
         return [rx + framePad, ry + framePad, rw, rh];
@@ -1994,6 +1995,11 @@
         const rect = rects[idx];
         if (!rect) return;
         const [x, y, w, h] = rect;
+        if (state.layout === 'free' && !slot.imgKey) return;
+        c.save();
+        if (state.layout === 'free' && slot.fa) {
+          c.translate(x + w / 2, y + h / 2); c.rotate(slot.fa); c.translate(-x - w / 2, -y - h / 2);
+        }
         if (state.cellShadow > 0) {
           c.save();
           clipCellShape(x, y, w, h);
@@ -2035,6 +2041,7 @@
             c.fillRect(x, y, w, h);
           }
         }
+        c.restore();
         c.restore();
       });
       if (compareOriginal) return rects;
@@ -2404,6 +2411,10 @@
         hit.style.top = (y / bh) * dispH + 'px';
         hit.style.width = (w / bw) * dispW + 'px';
         hit.style.height = (h / bh) * dispH + 'px';
+        if (state.layout === 'free') {
+          hit.style.transform = `rotate(${slot.fa || 0}rad)`;
+          if (slot.imgKey) hit.style.zIndex = '1';
+        }
 
         hit.addEventListener('pointerdown', () => {
           if (selectedStickerIndex !== -1) {
@@ -2511,7 +2522,9 @@
               x: b ? (a.x + b.x) / 2 : a.x,
               y: b ? (a.y + b.y) / 2 : a.y,
               dist: b ? Math.hypot(a.x - b.x, a.y - b.y) : 0,
-              zoom: slot.zoom, dx: slot.dx, dy: slot.dy
+              zoom: slot.zoom, dx: slot.dx, dy: slot.dy,
+              fx: slot.fx ?? x / bw, fy: slot.fy ?? y / bh, fs: slot.fs || 1, fa: slot.fa || 0,
+              angle: b ? Math.atan2(b.y-a.y,b.x-a.x) : 0
             };
           };
           hit.addEventListener('pointerdown', (e) => {
@@ -2543,6 +2556,19 @@
             const [a, b] = [...pointers.values()];
             const x = b ? (a.x + b.x) / 2 : a.x;
             const y = b ? (a.y + b.y) / 2 : a.y;
+            if (state.layout === 'free') {
+              const fs = b && gesture.dist > 0 ? Math.max(0.25, Math.min(3, gesture.fs * Math.hypot(a.x-b.x,a.y-b.y)/gesture.dist)) : gesture.fs;
+              const dw = 0.44 * (fs-gesture.fs), dh = 0.36 * (fs-gesture.fs);
+              slot.fx = Math.max(-0.44*fs+0.05, Math.min(0.95, gesture.fx+(x-gesture.x)/dispW-dw/2));
+              slot.fy = Math.max(-0.36*fs+0.05, Math.min(0.95, gesture.fy+(y-gesture.y)/dispH-dh/2));
+              slot.fs = fs;
+              slot.fa = b ? gesture.fa + Math.atan2(b.y-a.y,b.x-a.x)-gesture.angle : gesture.fa;
+              const rr = drawScene(canvas,1200)[idx];
+              hit.style.left = rr[0]/bw*dispW+'px'; hit.style.top = rr[1]/bh*dispH+'px';
+              hit.style.width = rr[2]/bw*dispW+'px'; hit.style.height = rr[3]/bh*dispH+'px';
+              hit.style.transform = `rotate(${slot.fa}rad)`;
+              return;
+            }
             if (b && gesture.dist > 0) {
               const dist = Math.hypot(a.x - b.x, a.y - b.y);
               slot.zoom = Math.max(1, Math.min(MAX_ZOOM, gesture.zoom * dist / gesture.dist));
@@ -2591,7 +2617,7 @@
           hit.addEventListener('pointercancel', end);
           let holdTimer = null;
           hit.addEventListener('pointerdown', (e) => {
-            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            if (state.layout === 'free' || (e.pointerType === 'mouse' && e.button !== 0)) return;
             clearTimeout(holdTimer);
             holdTimer = setTimeout(() => {
               if (pointers.size === 1 && slot.imgKey) {
