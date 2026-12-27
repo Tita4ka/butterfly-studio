@@ -791,6 +791,29 @@
     }
     .tour-arrow.top { top: -7px; border-right: none; border-bottom: none; }
     .tour-arrow.bottom { bottom: -7px; border-left: none; border-top: none; }
+    /* Responsive editor controls */
+    .app {height:100vh;height:100dvh;min-width:0;}
+    .stage {min-height:0;min-width:0;}
+    .topbar,.bottom-nav {flex-shrink:0;min-width:0;}
+    .topbar {flex-wrap:wrap;overflow:visible;touch-action:manipulation;}
+    .topbar-group {flex-shrink:1;min-width:0;flex-wrap:wrap;}
+    .topbar-group:last-child {justify-content:flex-end;}
+    .tabs-bar {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));overflow:visible;}
+    .tab-btn {min-width:0;padding:7px 2px 9px;line-height:1.15;}
+    .sub-bar {flex-wrap:wrap;justify-content:flex-start;align-content:flex-start;overflow:auto;max-height:22dvh;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;}
+    .sub-bar::-webkit-scrollbar {display:block;width:5px;}
+    .sub-bar::-webkit-scrollbar-thumb {background:var(--accent-2);border-radius:6px;}
+    .sub-bar .chip {max-width:100%;white-space:normal;min-height:36px;}
+    .sub-bar input:not([type=range]):not([type=color]) {min-width:0;max-width:100%;}
+    .range-wrap {flex:1 1 145px;min-width:0;justify-content:space-between;min-height:36px;}
+    .range-wrap input[type=range] {width: min(100px,45%);min-width:45px;}
+    .tools-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 12px;color:var(--text);font-size:12px;font-weight:800;border-bottom:1px solid var(--line);}
+    .tools-heading button {border:0;background:transparent;color:var(--text);font:inherit;cursor:pointer;padding:5px;}
+    .bottom-nav.tools-collapsed .sub-bar {display:none;}
+    .tool-section {flex:0 0 100%;font-size:11px;font-weight:800;color:var(--muted);padding:5px 0 0;}
+    @media(max-width:600px){.topbar{gap:4px;padding:calc(5px + var(--safe-top)) 8px 5px;}.brand-pill{order:-1;flex:1 0 100%;justify-content:center;box-sizing:border-box;}.topbar-group{gap:3px;}.topbar .btn{padding:4px 6px;min-height:32px;}.topbar .btn-icon{width:28px;padding:0;}.tab-btn{font-size:10px;}.tab-ico{height:17px;width:17px;}.tab-ico svg{height:17px;width:17px;}.sub-bar{padding:6px 8px;}.bottom-nav{padding-left:var(--safe-left);padding-right:var(--safe-right);}}
+    @media(max-width:360px){.topbar-group:last-child{flex:1 0 100%;justify-content:space-between;}.topbar-group:first-child{flex:1 0 100%;justify-content:center;}.tab-btn{font-size:9px;}}
+    @media(max-height:550px) and (orientation:landscape){.tabs-bar{grid-template-columns:repeat(14,minmax(0,1fr));}.tab-btn{font-size:9px;}.brand-pill{order:0;flex:0 0 auto;}.sub-bar{max-height:20dvh;}}
   </style>
 </head>
 <body>
@@ -828,6 +851,7 @@
     </main>
 
     <nav class="bottom-nav">
+      <div class="tools-heading"><span id="toolsTitle">Инструменты</span><button id="toolsToggle" type="button" aria-expanded="true" aria-controls="subBar">Свернуть ▴</button></div>
       <div class="sub-bar" id="subBar"></div>
       <div class="tabs-bar" id="tabsBar"></div>
     </nav>
@@ -1242,6 +1266,9 @@
     const canvasWrap = document.getElementById('canvasWrap');
     const overlaySlots = document.getElementById('overlaySlots');
     const subBar = document.getElementById('subBar');
+    const toolsToggle=document.getElementById('toolsToggle');
+    function setToolsCollapsed(v){subBar.parentElement.classList.toggle('tools-collapsed',v);toolsToggle.textContent=v?'Развернуть ▾':'Свернуть ▴';toolsToggle.setAttribute('aria-expanded',String(!v));}
+    toolsToggle.addEventListener('click',()=>{setToolsCollapsed(!subBar.parentElement.classList.contains('tools-collapsed'));render();});
     const tabsBar = document.getElementById('tabsBar');
     const fileInput = document.getElementById('fileInput');
 
@@ -2409,11 +2436,11 @@
     function fitStage() {
       const stage = document.getElementById('stage');
       const [bw, bh] = getBaseDimensions(1200);
-      const maxW = stage.clientWidth - 24;
-      const maxH = stage.clientHeight - 24;
+      const maxW = Math.max(1,stage.clientWidth - 24);
+      const maxH = Math.max(1,stage.clientHeight - 50);
       const ratio = Math.min(maxW / bw, maxH / bh);
-      const dispW = Math.max(120, Math.floor(bw * ratio));
-      const dispH = Math.max(120, Math.floor(bh * ratio));
+      const dispW = Math.max(1, Math.floor(bw * ratio));
+      const dispH = Math.max(1, Math.floor(bh * ratio));
       canvasWrap.style.width = dispW + 'px';
       canvasWrap.style.height = dispH + 'px';
       return [dispW, dispH, bw, bh];
@@ -2916,6 +2943,7 @@
             return;
           }
           activeTab = tab.id;
+          setToolsCollapsed(false);
           renderTabs();
           renderSubBar();
           render();
@@ -2926,6 +2954,8 @@
 
     function renderSubBar() {
       subBar.innerHTML = '';
+      document.getElementById('toolsTitle').textContent=(TABS.find(t=>t.id===activeTab)?.label||'Инструменты')+' · настройки';
+      const section=label=>{const el=document.createElement('div');el.className='tool-section';el.textContent=label;subBar.appendChild(el);};
       if (activeTab === 'templates') {
         const magic=document.createElement('button');magic.className='chip';magic.textContent='🪄 Магия';magic.addEventListener('click',()=>{pushHistory();const looks=[{bg:'grad-berry',radius:18,grain:0.08,softGlow:0.25,adj:{warm:4,fade:8}},{bg:'grad-peach',radius:4,grain:0.28,softGlow:0.08,adj:{warm:16,fade:18}},{bg:'grad-sky',radius:12,grain:0.04,softGlow:0.12,adj:{warm:-10,sat:112}},{bg:'grad-dark',radius:0,grain:0.18,softGlow:0,adj:{contrast:118,sat:70}}];const look=looks[Math.floor(Math.random()*looks.length)];const {adj,...style}=look;Object.assign(state,style);state.slots.forEach(s=>{if(s.imgKey)Object.assign(s,ADJ_DEFAULT,adj);});render();renderSubBar();scheduleSave();showToast('Новая эстетика');});subBar.appendChild(magic);
         TEMPLATES.filter((t) => !t.mode || (appMode === 'dark' ? t.mode === 'dark' : t.mode === 'pink')).forEach((tpl) => {
@@ -3380,6 +3410,7 @@
           subBar.appendChild(b);
         };
         if (state.layout === 'free') {
+          section('Слои и плавное наложение');
           chip('Слияние', () => { slot.feather = 0.18; state.radius = 0; });
           chip('Двойная экспозиция', () => { slot.blendMode='screen'; slot.opacity=0.65; });
           const modes=[['source-over','Обычный'],['screen','Осветление'],['multiply','Затемнение'],['overlay','Контраст'],['soft-light','Мягкий свет'],['difference','Разница']];
@@ -3396,6 +3427,7 @@
             bindSlider(wrap.querySelector('input'),v=>{slot[prop]=Number(v);}); subBar.appendChild(wrap);
           }
         }
+        section('Обработка выбранного фото');
         chip('✨ Авто', () => Object.assign(slot, autoAdjust(imageStore.get(slot.imgKey))));
         chip('⇆ Отзеркалить', () => { slot.flipH = !slot.flipH; });
         chip('↕ Отразить вертикально',()=>{slot.flipV=!slot.flipV;});
@@ -3404,9 +3436,11 @@
         erBtn.textContent = '⌫ Ластик / Вырез';
         erBtn.addEventListener('click', () => openEraserModal());
         subBar.appendChild(erBtn);
+        section('Готовые фильтры');
         FILTER_PRESETS.forEach((fp) => {
           chip(fp.label, () => Object.assign(slot, fp.adj));
         });
+        section('Ручная настройка цвета');
         [['bright', 'Яркость', 50, 150, 1], ['contrast', 'Контраст', 50, 150, 1], ['sat', 'Насыщ.', 0, 200, 1], ['warm', 'Тепло', -40, 40, 1], ['fade', 'Выцвет.', 0, 60, 1], ['vignette', 'Виньетка', 0, 1, 0.05]].forEach(([prop, label, min, max, step]) => {
           const wrap = document.createElement('div');
           wrap.className = 'range-wrap';
